@@ -1,0 +1,1 @@
+{ "name": "tiny-ean-reader", "version": "0.1.0", "description": "Reads EAN-13 and UPC-A barcodes from camera pixels in plain JavaScript, without dependencies", "type": "module", "main": "ean.js", "exports": "./ean.js", "files": ["ean.js"], "license": "MIT", "scripts": { "test": "node --test" }, "engines": { "node": ">=20" }, "repository": "github:kelapa8/tiny-ean-reader" }

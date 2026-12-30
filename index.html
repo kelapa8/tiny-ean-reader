@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>tiny-ean-reader demo</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:16px;color-scheme:light dark}video{width:100%;border-radius:8px}output{display:block;font-size:28px;font-weight:700;min-height:44px}button{font:inherit;padding:10px 16px}</style>
+<h1>tiny-ean-reader</h1><p>Pictures stay in this page. Nothing is uploaded.</p><button id="go">Start camera</button> <button id="stop" hidden>Stop</button> <label>or choose a photo <input type="file" id="file" accept="image/*"></label><output id="out"></output><video id="v" playsinline muted hidden></video>
+<script type="module">
+import { decodeImage } from './ean.js';
+const $ = id => document.getElementById(id), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+const read = (s, w, h, lines) => { const k = Math.min(1, 1600 / Math.max(w, h)); c.width = Math.max(1, w * k); c.height = Math.max(1, h * k); x.drawImage(s, 0, 0, c.width, c.height); return decodeImage(x.getImageData(0, 0, c.width, c.height), { lines }); };
+const v = $('v'), say = t => { $('out').value = t; }; let session = 0, stream = null, timer = 0;
+// One camera at a time. Whatever ends it, the camera is switched off.
+const stop = () => { session++; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); stream = v.srcObject = null; v.hidden = $('stop').hidden = true; $('go').disabled = false; };
+$('stop').onclick = stop; addEventListener('pagehide', stop);
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; stop(); const mine = session; say(''); try { const b = await createImageBitmap(f); try { if (mine !== session) return; say(read(b, b.width, b.height, 80) ?? 'No code found'); } finally { b.close(); } } catch { if (mine === session) say('Not a readable picture'); } };
+$('go').onclick = async () => {
+  stop(); const mine = session; $('go').disabled = true; say('');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
+    if (mine !== session) return s.getTracks().forEach(t => t.stop());
+    stream = v.srcObject = s; v.hidden = $('stop').hidden = false; await v.play();
+    const look = () => { if (mine !== session) return; try { const r = v.videoWidth && read(v, v.videoWidth, v.videoHeight, 32); if (r) { stop(); say(r); } else timer = setTimeout(look, 120); } catch { stop(); say('The camera picture could not be read'); } }; look();
+  } catch { if (mine === session) { stop(); say('No camera (needs localhost or HTTPS)'); } }
+};
+</script></html>

@@ -1,0 +1,7 @@
+// node bench/run.mjs FOLDER [LINES]: FOLDER holds the photos of photos.csv, 1280 pixels wide, as BMP (macOS: sips --resampleWidth 1280 -s format bmp IN --out 00.bmp)
+import fs from 'node:fs'; import { decodeImage } from '../ean.js';
+const [dir, lines = '32'] = process.argv.slice(2);
+function bmp(file) { const b = fs.readFileSync(file), o = b.readUInt32LE(10), width = b.readInt32LE(18), s = b.readInt32LE(22), height = Math.abs(s), n = b.readUInt16LE(28) / 8, stride = Math.ceil(width * n / 4) * 4, data = new Uint8ClampedArray(width * height * 4); for (let y = 0; y < height; y++) for (let x = 0, r = o + (s > 0 ? height - 1 - y : y) * stride; x < width; x++) { const q = (y * width + x) * 4, p = r + x * n; data[q] = b[p + 2]; data[q + 1] = b[p + 1]; data[q + 2] = b[p]; data[q + 3] = 255; } return { data, width, height }; }
+let right = 0, wrong = 0, time = 0, all = 0; const missed = [];
+for (const row of fs.readFileSync(new URL('photos.csv', import.meta.url), 'utf8').trim().split('\n').slice(1)) { const file = row.slice(0, 6), codes = row.slice(row.lastIndexOf(',') + 1).split('|').filter(Boolean), im = bmp(`${dir}/${file}`), t = performance.now(), code = decodeImage(im, { lines: Number(lines) }); time += performance.now() - t; all++; if (codes.includes(code)) right++; else if (code) { wrong++; console.log('WRONG', file, code); } else if (codes.length) missed.push(file); }
+console.log(`${right} right, ${wrong} wrong, ${missed.length} not read (${missed.join(' ')}), ${Math.round(time / all)} ms per photo`);
